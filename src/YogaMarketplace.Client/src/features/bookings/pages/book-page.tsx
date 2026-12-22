@@ -135,7 +135,11 @@ export function BookPage() {
 
   async function payWithSaved() {
     if (!savedAddress) return;
-    await pay({ homeAddress: savedAddress.homeAddress, landmark: savedAddress.landmark });
+    await pay({
+      homeAddress: savedAddress.homeAddress,
+      landmark: savedAddress.landmark,
+      homeArea: savedAddress.area,
+    });
   }
 
   async function saveChangedAddress(_home: HomeVisitValues, form: HomeVisitFormValues) {
