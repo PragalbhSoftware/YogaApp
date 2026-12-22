@@ -23,6 +23,7 @@ export type HomeVisitFormValues = z.infer<typeof homeVisitFormSchema>;
 export type HomeVisitValues = {
   homeAddress: string;
   landmark: string;
+  homeArea: string;
 };
 
 export function composeHomeAddress(values: Pick<HomeVisitFormValues, "line1" | "area" | "city" | "pin">) {
@@ -41,6 +42,7 @@ export function toHomeVisitPayload(values: HomeVisitFormValues): HomeVisitValues
   return {
     homeAddress: composeHomeAddress(values),
     landmark: values.landmark,
+    homeArea: values.area,
   };
 }
 
