@@ -146,8 +146,10 @@ public class MarketplaceApiTests : IClassFixture<YogaApiFactory>
         Assert.DoesNotContain(andheri!, p => p.DisplayName == "Ananya Desai");
 
         var detailJson = await client.GetStringAsync($"/api/providers/{ananya.Id}");
-        Assert.Contains("Lotus Studio", detailJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("Lotus Studio", detailJson, StringComparison.Ordinal);
         Assert.DoesNotContain("meet.google.com", detailJson, StringComparison.OrdinalIgnoreCase);
+        using (var detail = JsonDocument.Parse(detailJson))
+            Assert.Equal(JsonValueKind.Null, detail.RootElement.GetProperty("studioAddress").ValueKind);
 
         var home = await client.GetFromJsonAsync<SlotListBody>($"/api/providers/{ananya.Id}/slots?mode=Home", Json);
         var online = await client.GetFromJsonAsync<SlotListBody>($"/api/providers/{ananya.Id}/slots?mode=Online", Json);

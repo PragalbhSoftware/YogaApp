@@ -61,7 +61,14 @@ export function useBookCheckout({
   async function checkout(home?: HomeVisitValues) {
     if (!slotId) return;
     const useCredit = method === "credit";
-    const input = { slotId, trial, useCredit, homeAddress: home?.homeAddress, landmark: home?.landmark };
+    const input = {
+      slotId,
+      trial,
+      useCredit,
+      homeAddress: home?.homeAddress,
+      landmark: home?.landmark,
+      homeArea: home?.homeArea,
+    };
     try {
       if (useCredit && (quote?.credit.total ?? 0) === 0) {
         booked(await bookWithCredit.mutateAsync(input));

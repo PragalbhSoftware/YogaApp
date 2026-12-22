@@ -65,7 +65,8 @@ public class ProviderProfileTests : IClassFixture<YogaApiFactory>
         {
             slotId = slot,
             homeAddress = "14th Road, Bandra West",
-            landmark = "Near the station"
+            landmark = "Near the station",
+            homeArea = "Bandra"
         });
         await PostAsync<BookingBody>(customer, "/api/bookings/local-confirm", new { orderId = order.OrderId });
 

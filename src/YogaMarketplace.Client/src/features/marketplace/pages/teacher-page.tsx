@@ -79,6 +79,7 @@ export function TeacherPage() {
                 <h1 className="font-heading text-2xl font-medium">{instructor.data.displayName}</h1>
                 {instructor.data.isVerified ? <VerifiedBadge /> : null}
               </div>
+              {/* Public profile stays area-only; studioAddress from an old payload is never shown. */}
               {remoteOnly ? (
                 <Chip
                   label={`Online · ${instructor.data.city}`}

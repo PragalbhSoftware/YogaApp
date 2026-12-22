@@ -131,7 +131,7 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
         var slot = await LoadBookableSlotAsync(request.SlotId, cancellationToken);
         var provider = slot.Provider!;
         EnsureHomeCityMatches(customer, slot);
-        var (homeAddress, landmark) = ResolveLocation(customer, slot, request);
+        var (homeAddress, landmark, homeArea) = ResolveLocation(customer, slot, request);
 
         var service = await ResolveServiceAsync(provider.Id, request.ServiceId, cancellationToken);
         if (request.Trial && !request.UseCredit)
@@ -175,6 +175,7 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
             Currency = settings.Currency,
             HomeAddress = slot.Mode == SessionMode.Home ? homeAddress : null,
             Landmark = slot.Mode == SessionMode.Home ? landmark : null,
+            HomeArea = slot.Mode == SessionMode.Home ? homeArea : null,
             Gateway = PaymentGateways.Razorpay,
             GatewayOrderId = created.OrderId,
             Status = CheckoutStatus.Open,
@@ -251,7 +252,7 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
 
         return bookings
             .OrderByDescending(b => b.CreatedAt)
-            .Select(b => ToResponse(b, b.Payment, currency))
+            .Select(b => ToResponse(b, b.Payment, currency, customer.Id))
             .ToList();
     }
 
@@ -267,7 +268,7 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
         var bookings = await query.ToListAsync(cancellationToken);
         return bookings
             .OrderByDescending(b => b.CreatedAt)
-            .Select(b => ToResponse(b, b.Payment, currency))
+            .Select(b => ToResponse(b, b.Payment, currency, provider.UserId))
             .ToList();
     }
 
@@ -278,7 +279,7 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
         await _notifications.BookedAsync(booking, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         _logger.LogInformation("Instructor {ProviderId} accepted booking {BookingId}.", booking.ProviderId, booking.Id);
-        return ToResponse(booking, booking.Payment, currency);
+        return ToResponse(booking, booking.Payment, currency, booking.Provider!.UserId);
     }
 
     public async Task<BookingResponse> DeclineAsync(Guid bookingId, CancellationToken cancellationToken)
@@ -289,7 +290,7 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
             await DeclineCreditBookingAsync(booking, cancellationToken);
             _logger.LogInformation(
                 "Instructor {ProviderId} declined credit booking {BookingId}; the credit was returned.", booking.ProviderId, booking.Id);
-            return ToResponse(booking, booking.Payment, currency);
+            return ToResponse(booking, booking.Payment, currency, booking.Provider!.UserId);
         }
 
         var payment = RequireRefundablePayment(booking);
@@ -301,7 +302,7 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
             booking.ProviderId,
             booking.Id,
             payment.GatewayPaymentId);
-        return ToResponse(booking, payment, currency);
+        return ToResponse(booking, payment, currency, booking.Provider!.UserId);
     }
 
     public async Task<CancelQuoteResponse> QuoteCancelAsync(Guid bookingId, CancellationToken cancellationToken)
@@ -360,7 +361,7 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
             settlement.LateCancelFee,
             settlement.ConvenienceFeeKept,
             payout?.Id);
-        return ToResponse(booking, payment, currency);
+        return ToResponse(booking, payment, currency, booking.CustomerId);
     }
 
     public async Task<BookingResponse> RescheduleAsync(
@@ -404,7 +405,7 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
                 booking.CustomerId,
                 booking.Id,
                 newSlot.Id);
-            return ToResponse(booking, booking.Payment, currency);
+            return ToResponse(booking, booking.Payment, currency, booking.CustomerId);
         }
         catch (DbUpdateException ex)
         {
@@ -453,7 +454,7 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
             booking.Id,
             payout.Id,
             payout.NetAmount);
-        return ToResponse(booking, booking.Payment, currency);
+        return ToResponse(booking, booking.Payment, currency, booking.Provider!.UserId);
     }
 
     public async Task<ReviewResponse> CreateReviewAsync(Guid bookingId, CreateReviewRequest request, CancellationToken cancellationToken)
@@ -516,7 +517,7 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
                     throw new DomainException("This payment was already used.", 409);
                 }
 
-                return ToResponse(replay.Booking, replay.Payment, checkout.Currency);
+                return ToResponse(replay.Booking, replay.Payment, checkout.Currency, checkout.CustomerId);
             }
 
             if (checkout.Status == CheckoutStatus.Completed)
@@ -562,7 +563,8 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
                 provider.GoogleMeetLink,
                 provider.StudioAddress,
                 now,
-                checkout.IsTrial);
+                checkout.IsTrial,
+                checkout.HomeArea);
 
             if (batch is not null)
             {
@@ -590,13 +592,14 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
             booking.Service = service;
             booking.Slot = slot;
             booking.Payment = payment;
+            booking.Customer = await _db.Users.SingleAsync(u => u.Id == checkout.CustomerId, cancellationToken);
 
             _db.Bookings.Add(booking);
             await _notifications.BookedAsync(booking, cancellationToken);
             await _db.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
             await ApplyPendingRefundsAsync(paymentId, cancellationToken);
-            return ToResponse(booking, payment, checkout.Currency);
+            return ToResponse(booking, payment, checkout.Currency, checkout.CustomerId);
         }
         catch (DbUpdateException ex)
         {
@@ -689,18 +692,26 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
     }
 
     /// <summary>Uses the request's home address, else the customer's saved visit address, and checks the mode has what it needs.</summary>
-    private static (string? HomeAddress, string? Landmark) ResolveLocation(User customer, AvailabilitySlot slot, CreateBookingOrderRequest request)
+    private static (string? HomeAddress, string? Landmark, string? HomeArea) ResolveLocation(User customer, AvailabilitySlot slot, CreateBookingOrderRequest request)
     {
         var provider = slot.Provider!;
         var homeAddress = Clean(request.HomeAddress, 300, "Address");
         var landmark = Clean(request.Landmark, 160, "Landmark");
-        if (slot.Mode == SessionMode.Home && (string.IsNullOrWhiteSpace(homeAddress) || string.IsNullOrWhiteSpace(landmark))
-            && VisitAddressRules.IsComplete(customer))
+        string? homeArea = null;
+        if (slot.Mode == SessionMode.Home)
         {
-            (homeAddress, landmark) = VisitAddressRules.ForBooking(customer);
+            var typedAddress = !string.IsNullOrWhiteSpace(homeAddress);
+            if (!typedAddress && VisitAddressRules.IsComplete(customer))
+            {
+                (homeAddress, landmark, homeArea) = VisitAddressRules.ForBooking(customer);
+            }
+            else if (typedAddress)
+            {
+                homeArea = VisitAddressRules.RequireArea(request.HomeArea);
+            }
         }
         BookingRules.EnsureSessionLocation(slot.Mode, homeAddress, landmark, provider.GoogleMeetLink, provider.StudioAddress);
-        return (homeAddress, landmark);
+        return (homeAddress, landmark, homeArea);
     }
 
     private static void EnsureAreaOpen(Provider provider)
@@ -837,7 +848,8 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
     {
         var query = tracking ? _db.Bookings : _db.Bookings.AsNoTracking();
         return query
-            .Include(b => b.Provider)
+            .Include(b => b.Customer)
+            .Include(b => b.Provider!).ThenInclude(p => p.User)
             .Include(b => b.Service)
             .Include(b => b.Slot)
             .Include(b => b.Payment)
@@ -908,7 +920,8 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
     private async Task<LoadedBooking?> LoadByPaymentIdAsync(string paymentId, CancellationToken cancellationToken)
     {
         var payment = await _db.Payments
-            .Include(p => p.Booking!).ThenInclude(b => b.Provider)
+            .Include(p => p.Booking!).ThenInclude(b => b.Customer)
+            .Include(p => p.Booking!).ThenInclude(b => b.Provider!).ThenInclude(p => p.User)
             .Include(p => p.Booking!).ThenInclude(b => b.Service)
             .Include(p => p.Booking!).ThenInclude(b => b.Slot)
             .Include(p => p.Booking!).ThenInclude(b => b.Review)
@@ -919,11 +932,23 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
         return new LoadedBooking(payment.Booking, payment);
     }
 
-    private static BookingResponse ToResponse(Booking booking, Payment? payment, string currency)
+    private static BookingResponse ToResponse(Booking booking, Payment? payment, string currency, Guid viewerUserId)
     {
         var slot = booking.Slot ?? throw new InvalidOperationException("Slot was not loaded.");
         var provider = booking.Provider ?? throw new InvalidOperationException("Provider was not loaded.");
         var service = booking.Service ?? throw new InvalidOperationException("Service was not loaded.");
+        var customer = booking.Customer ?? throw new InvalidOperationException("Customer was not loaded.");
+        var instructor = provider.User ?? throw new InvalidOperationException("Instructor user was not loaded.");
+        var viewerIsInstructor = provider.UserId == viewerUserId;
+        var homeAddress = booking.HomeAddress;
+        var landmark = booking.Landmark;
+        if (viewerIsInstructor && !BookingVisibility.InstructorSeesFullHomeAddress(booking.Status))
+        {
+            homeAddress = null;
+            landmark = null;
+        }
+        var otherPhone = viewerIsInstructor ? customer.Phone : instructor.Phone;
+        var otherEmail = viewerIsInstructor ? customer.Email : instructor.Email;
         return new BookingResponse(
             booking.Id,
             provider.Id,
@@ -939,10 +964,13 @@ public partial class BookingService : IBookingService, IBookingHandshake, IRazor
             slot.Date,
             slot.StartTime.ToString("HH:mm", CultureInfo.InvariantCulture),
             slot.EndTime.ToString("HH:mm", CultureInfo.InvariantCulture),
-            booking.HomeAddress,
-            booking.Landmark,
-            booking.MeetLinkSnapshot,
-            booking.StudioAddressSnapshot,
+            homeAddress,
+            landmark,
+            booking.HomeArea,
+            BookingVisibility.SharedContact(booking.Status, booking.MeetLinkSnapshot),
+            BookingVisibility.SharedContact(booking.Status, booking.StudioAddressSnapshot),
+            BookingVisibility.SharedContact(booking.Status, otherPhone),
+            BookingVisibility.SharedContact(booking.Status, otherEmail),
             payment?.Status.ToString() ?? "",
             payment?.GatewayOrderId,
             payment?.GatewayPaymentId,

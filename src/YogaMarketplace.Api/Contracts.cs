@@ -261,6 +261,7 @@ public class CreateBookingOrderRequest
     public bool UseCredit { get; set; }
     public string? HomeAddress { get; set; }
     public string? Landmark { get; set; }
+    public string? HomeArea { get; set; }
 }
 
 /// <summary>
@@ -414,8 +415,11 @@ public record BookingResponse(
     string End,
     string? HomeAddress,
     string? Landmark,
+    string? HomeArea,
     string? MeetLink,
     string? StudioAddress,
+    string? OtherPartyPhone,
+    string? OtherPartyEmail,
     string PaymentStatus,
     string? GatewayOrderId,
     string? GatewayPaymentId,

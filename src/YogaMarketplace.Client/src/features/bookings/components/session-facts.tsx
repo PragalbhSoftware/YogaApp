@@ -1,4 +1,6 @@
+import { PhoneText } from "@/components/common/phone-text";
 import { PriceText } from "@/components/common/price-text";
+import { hiddenBookingFieldLabel } from "@/constants/labels";
 import type { BookingRecord } from "@/features/bookings/types";
 import { bookingDetail, joinMeetHref, paymentStatusLabel } from "@/features/bookings/utils/status";
 import { AddressFacts } from "@/features/profile/components/address-facts";
@@ -12,11 +14,8 @@ type SessionFactsProps = {
 
 export function SessionFacts({ booking, customerView = false }: SessionFactsProps) {
   const meet = joinMeetHref(booking);
-  const locationFacts = [
-    ...(booking.homeAddress ? [{ label: "Address", value: booking.homeAddress }] : []),
-    ...(booking.landmark ? [{ label: "Landmark", value: booking.landmark }] : []),
-    ...(booking.studioAddress ? [{ label: "Studio", value: booking.studioAddress }] : []),
-  ];
+  const hidden = hiddenBookingFieldLabel(booking.status);
+  const locationFacts = locationRows(booking, hidden);
 
   return (
     <div className="space-y-4">
@@ -48,6 +47,16 @@ export function SessionFacts({ booking, customerView = false }: SessionFactsProp
             </dd>
           </div>
         ) : null}
+        <div className="flex justify-between gap-3">
+          <dt className="text-brand-muted">Phone</dt>
+          <dd className="text-right">
+            {booking.otherPartyPhone ? <PhoneText value={booking.otherPartyPhone} /> : hidden}
+          </dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt className="text-brand-muted">Email</dt>
+          <dd className="text-right">{booking.otherPartyEmail ?? hidden}</dd>
+        </div>
       </dl>
       {locationFacts.length > 0 ? <AddressFacts facts={locationFacts} /> : null}
       <p className="text-sm">{bookingDetail(booking)}</p>
@@ -66,4 +75,20 @@ export function SessionFacts({ booking, customerView = false }: SessionFactsProp
       ) : null}
     </div>
   );
+}
+
+function locationRows(booking: BookingRecord, hidden: string) {
+  if (booking.mode === "Studio") {
+    return [{ label: "Studio", value: booking.studioAddress ?? hidden }];
+  }
+  if (booking.mode === "Online") {
+    return [{ label: "Meet link", value: booking.meetLink ?? hidden }];
+  }
+  if (booking.mode !== "Home") return [];
+
+  const rows: { label: string; value: string }[] = [];
+  if (booking.homeArea) rows.push({ label: "Area", value: booking.homeArea });
+  rows.push({ label: "Address", value: booking.homeAddress ?? hidden });
+  rows.push({ label: "Landmark", value: booking.landmark ?? hidden });
+  return rows;
 }

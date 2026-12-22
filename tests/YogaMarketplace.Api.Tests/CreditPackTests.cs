@@ -697,7 +697,7 @@ public class CreditPackTests : IClassFixture<YogaApiFactory>
         var homeQuote = await QuoteAsync(customer, home);
         Assert.False(homeQuote.Credit.Available);
         Assert.Equal("AboveCap", homeQuote.Credit.Reason);
-        var address = new { slotId = home, homeAddress = "12 Hill Road", landmark = "Near the park" };
+        var address = new { slotId = home, homeAddress = "12 Hill Road", landmark = "Near the park", homeArea = "Bandra" };
         await AssertStatusAsync(await customer.PostAsJsonAsync("/api/bookings/credit", address), HttpStatusCode.Conflict);
         var order = await PostAsync<OrderBody>(customer, "/api/bookings/orders", address);
         Assert.Equal(89_900, order.AmountPaise);

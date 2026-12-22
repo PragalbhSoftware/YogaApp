@@ -174,6 +174,8 @@ public class Booking
     public bool TrialConsumed { get; set; }
     public string? HomeAddress { get; set; }
     public string? Landmark { get; set; }
+    /// <summary>Home-visit area snapshot. Null on older rows; never guessed from <see cref="HomeAddress"/>.</summary>
+    public string? HomeArea { get; set; }
     public string? MeetLinkSnapshot { get; set; }
     public string? StudioAddressSnapshot { get; set; }
     public CancelledBy? CancelledBy { get; set; }
@@ -231,6 +233,7 @@ public class CheckoutIntent
     public string Currency { get; set; } = "INR";
     public string? HomeAddress { get; set; }
     public string? Landmark { get; set; }
+    public string? HomeArea { get; set; }
     public string Gateway { get; set; } = PaymentGateways.Razorpay;
     public string GatewayOrderId { get; set; } = "";
     public string? GatewayPaymentId { get; set; }

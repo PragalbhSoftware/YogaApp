@@ -76,8 +76,11 @@ export type BookingRecord = {
   end: string;
   homeAddress: string | null;
   landmark: string | null;
+  homeArea: string | null;
   meetLink: string | null;
   studioAddress: string | null;
+  otherPartyPhone: string | null;
+  otherPartyEmail: string | null;
   paymentStatus: string;
   gatewayOrderId: string | null;
   gatewayPaymentId: string | null;
@@ -117,6 +120,7 @@ export type CreateOrderInput = {
   useCredit?: boolean;
   homeAddress?: string;
   landmark?: string;
+  homeArea?: string;
 };
 
 export type ConfirmPaymentInput = {

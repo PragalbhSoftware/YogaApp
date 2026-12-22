@@ -166,7 +166,8 @@ public class BookingPaymentTests : IClassFixture<YogaApiFactory>
         {
             slotId = slot.Id,
             homeAddress = "Pali Hill",
-            landmark = "Opposite the market"
+            landmark = "Opposite the market",
+            homeArea = "Bandra"
         });
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
     }
@@ -201,7 +202,8 @@ public class BookingPaymentTests : IClassFixture<YogaApiFactory>
         var noLandmark = await client.PostAsJsonAsync("/api/bookings/orders", new
         {
             slotId = slot.Id,
-            homeAddress = "14th Road, Bandra West"
+            homeAddress = "14th Road, Bandra West",
+            homeArea = "Bandra"
         });
         Assert.Equal(HttpStatusCode.BadRequest, noLandmark.StatusCode);
         Assert.Contains("landmark", (await noLandmark.Content.ReadFromJsonAsync<ErrorBody>(Json))!.Error, StringComparison.OrdinalIgnoreCase);
@@ -387,7 +389,7 @@ public class BookingPaymentTests : IClassFixture<YogaApiFactory>
         Assert.Equal("PendingAccept", booking.Status);
         Assert.Equal("Paid", booking.PaymentStatus);
         Assert.Equal("Studio", booking.Mode);
-        Assert.Equal("Lotus Studio, Bandra West, Mumbai", booking.StudioAddress);
+        Assert.Null(booking.StudioAddress);
         Assert.Null(booking.HomeAddress);
         Assert.Equal(749m, booking.Amount);
         Assert.Equal(paymentId, booking.GatewayPaymentId);
@@ -521,7 +523,7 @@ public class BookingPaymentTests : IClassFixture<YogaApiFactory>
         Assert.Equal("PendingAccept", booking.Status);
         Assert.Equal("Online", booking.Mode);
         Assert.Equal(599m, booking.Amount);
-        Assert.Contains("meet.google.com", booking.MeetLink, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(booking.MeetLink);
         Assert.Null(booking.HomeAddress);
 
         var profile = await client.GetStringAsync($"/api/providers/{SeedIds.AnanyaProviderId}");
@@ -541,7 +543,8 @@ public class BookingPaymentTests : IClassFixture<YogaApiFactory>
         {
             slotId = slot.Id,
             homeAddress = "Bandra West",
-            landmark = "Near the station"
+            landmark = "Near the station",
+            homeArea = "Bandra"
         });
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal(0, await CountBookingsAsync(slot.Id));
@@ -553,7 +556,8 @@ public class BookingPaymentTests : IClassFixture<YogaApiFactory>
         {
             slotId,
             homeAddress = address,
-            landmark
+            landmark,
+            homeArea = address is null ? null : "Bandra"
         });
     }
 

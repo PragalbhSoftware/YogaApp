@@ -47,10 +47,29 @@ public sealed class TrialConsumedMigrationTests : IAsyncLifetime
 
         await MigrateAsync("20261015124321_UniqueStateCode");
 
+        var stored = new Dictionary<Guid, bool>();
+        await using (var connection = new SqlConnection(_connection))
+        {
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            var ids = expected.Keys.ToArray();
+            var names = new string[ids.Length];
+            for (var i = 0; i < ids.Length; i++)
+            {
+                names[i] = $"@id{i}";
+                command.Parameters.Add(new SqlParameter(names[i], ids[i]));
+            }
+
+            command.CommandText = $"SELECT Id, TrialConsumed FROM Bookings WHERE Id IN ({string.Join(", ", names)})";
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                stored[reader.GetGuid(0)] = reader.GetBoolean(1);
+        }
+
+        Assert.Equal(expected, stored);
+
         await using (var db = NewContext())
         {
-            var stored = await db.Bookings.Where(b => expected.Keys.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.TrialConsumed);
-            Assert.Equal(expected, stored);
             await db.Database.ExecuteSqlRawAsync("""
                 DELETE FROM Payments;
                 DELETE FROM Bookings;
