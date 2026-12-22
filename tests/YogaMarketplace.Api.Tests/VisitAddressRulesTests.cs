@@ -19,6 +19,19 @@ public class VisitAddressRulesTests
         var booking = VisitAddressRules.ForBooking(user);
         Assert.Equal("12 Hill Road, Bandra West, Mumbai 400050", booking.HomeAddress);
         Assert.Equal("Near the station", booking.Landmark);
+        Assert.Equal("Bandra West", booking.Area);
+    }
+
+    [Fact]
+    public void RequireArea_rejects_a_blank_or_too_short_area()
+    {
+        var missing = Assert.Throws<DomainException>(() => VisitAddressRules.RequireArea("  "));
+        Assert.Contains("area", missing.Message, StringComparison.OrdinalIgnoreCase);
+
+        var tooShort = Assert.Throws<DomainException>(() => VisitAddressRules.RequireArea("A"));
+        Assert.Contains("area", tooShort.Message, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Equal("Bandra West", VisitAddressRules.RequireArea("  Bandra West  "));
     }
 
     [Fact]

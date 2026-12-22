@@ -124,7 +124,8 @@ public class PreferredCityProfileTests : IClassFixture<YogaApiFactory>
         {
             slotId = homeSlot.Id,
             homeAddress = "14th Road",
-            landmark = "Near the station"
+            landmark = "Near the station",
+            homeArea = "Bandra"
         });
         Assert.Equal(HttpStatusCode.BadRequest, noCity.StatusCode);
         Assert.Contains($"visits homes in {TestWorld.CityName} only", await noCity.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
@@ -142,7 +143,8 @@ public class PreferredCityProfileTests : IClassFixture<YogaApiFactory>
         {
             slotId = homeSlot.Id,
             homeAddress = "14th Road",
-            landmark = "Near the station"
+            landmark = "Near the station",
+            homeArea = "Bandra"
         });
         Assert.Equal(HttpStatusCode.BadRequest, wrongCity.StatusCode);
         Assert.Contains($"visits homes in {TestWorld.CityName} only", await wrongCity.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
@@ -152,7 +154,8 @@ public class PreferredCityProfileTests : IClassFixture<YogaApiFactory>
         {
             slotId = homeSlot.Id,
             homeAddress = "14th Road",
-            landmark = "Near the station"
+            landmark = "Near the station",
+            homeArea = "Bandra"
         });
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
 
@@ -191,7 +194,8 @@ public class PreferredCityProfileTests : IClassFixture<YogaApiFactory>
         {
             slotId = homeSlot.Id,
             homeAddress = "14th Road",
-            landmark = "Near the station"
+            landmark = "Near the station",
+            homeArea = "Bandra"
         });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains($"visits homes in {TestWorld.CityName} only", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
