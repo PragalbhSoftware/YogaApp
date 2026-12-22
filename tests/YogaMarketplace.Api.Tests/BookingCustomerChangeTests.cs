@@ -329,7 +329,7 @@ public class BookingCustomerChangeTests : IClassFixture<YogaApiFactory>
 
     private async Task<BookingBody> BookAsync(HttpClient client, Guid slotId, string paymentId, string? homeAddress, string? landmark)
     {
-        var order = await PostAsync<CheckoutBody>(client, "/api/bookings/orders", new { slotId, homeAddress, landmark });
+        var order = await PostAsync<CheckoutBody>(client, "/api/bookings/orders", new { slotId, homeAddress, landmark, homeArea = homeAddress is null ? null : "Bandra" });
         return await PostAsync<BookingBody>(client, "/api/bookings/confirm", new
         {
             orderId = order.OrderId,
