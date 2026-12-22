@@ -24,7 +24,7 @@ public partial class BookingService
         var slot = await LoadBookableSlotAsync(request.SlotId, cancellationToken);
         var provider = slot.Provider!;
         EnsureHomeCityMatches(customer, slot);
-        var (homeAddress, landmark) = ResolveLocation(customer, slot, request);
+        var (homeAddress, landmark, homeArea) = ResolveLocation(customer, slot, request);
         var service = await ResolveServiceAsync(provider.Id, request.ServiceId, cancellationToken);
         var settings = await _settings.GetAsync(cancellationToken);
         var rate = RateOf(slot);
@@ -44,7 +44,8 @@ public partial class BookingService
             landmark,
             provider.GoogleMeetLink,
             provider.StudioAddress,
-            now);
+            now,
+            homeArea: homeArea);
         CreditRules.Attach(booking, batch);
         _credits.Use(batch, booking.Id, now);
 
@@ -63,6 +64,7 @@ public partial class BookingService
         booking.Service = service;
         booking.Slot = slot;
         booking.Payment = payment;
+        booking.Customer = await _db.Users.SingleAsync(u => u.Id == customer.Id, cancellationToken);
         _db.Bookings.Add(booking);
         await _notifications.BookedAsync(booking, cancellationToken);
 
@@ -80,7 +82,7 @@ public partial class BookingService
 
         _logger.LogInformation(
             "Customer {CustomerId} booked {BookingId} with a credit from batch {BatchId}.", customer.Id, booking.Id, batch.Id);
-        return ToResponse(booking, payment, settings.Currency);
+        return ToResponse(booking, payment, settings.Currency, customer.Id);
     }
 
     private async Task<CreditOptionResponse> CreditOptionAsync(
@@ -227,7 +229,7 @@ public partial class BookingService
             settlement.ReturnCredit,
             settlement.FeeRefund,
             payout?.Id);
-        return ToResponse(booking, payment, currency);
+        return ToResponse(booking, payment, currency, booking.CustomerId);
     }
 
     /// <summary>Instructor decline of a credit booking: the credit and any fee always come back.</summary>

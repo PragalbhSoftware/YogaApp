@@ -743,7 +743,7 @@ public class ProviderService
             provider.Area.CityId,
             provider.Status.ToString(),
             ModesOf(provider),
-            provider.StudioAddress,
+            null,
             rating.Count == 0 ? null : rating.Average,
             rating.Count,
             provider.Area.IsActive,
