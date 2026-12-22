@@ -265,7 +265,7 @@ public class DemoDataLoader
             }
 
             var booking = BookingRules.CreateAfterPayment(
-                customer.Id, service, slot, amount, terms, item.HomeAddress, item.Landmark, provider.GoogleMeetLink, provider.StudioAddress, now);
+                customer.Id, service, slot, amount, terms, item.HomeAddress, item.Landmark, provider.GoogleMeetLink, provider.StudioAddress, now, homeArea: item.HomeArea);
             booking.Id = id;
             var payment = new Payment
             {
@@ -413,7 +413,8 @@ public class DemoDataLoader
         TimeOnly End,
         BookingStatus Status,
         string? HomeAddress,
-        string? Landmark);
+        string? Landmark,
+        string? HomeArea);
 }
 
 public sealed record DemoLoadResult(int Created, int Updated, int BookingsSkipped);

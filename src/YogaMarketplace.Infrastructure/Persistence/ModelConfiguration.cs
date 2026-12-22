@@ -329,6 +329,7 @@ internal static class ModelConfiguration
         entity.Property(b => b.Amount).HasPrecision(10, 2);
         entity.Property(b => b.HomeAddress).HasMaxLength(300);
         entity.Property(b => b.Landmark).HasMaxLength(160);
+        entity.Property(b => b.HomeArea).HasMaxLength(80);
         entity.Property(b => b.MeetLinkSnapshot).HasMaxLength(300);
         entity.Property(b => b.StudioAddressSnapshot).HasMaxLength(300);
         entity.Property(b => b.CancelledBy).HasConversion<string>().HasMaxLength(16);
@@ -419,6 +420,7 @@ internal static class ModelConfiguration
         entity.Property(c => c.Currency).HasMaxLength(8);
         entity.Property(c => c.HomeAddress).HasMaxLength(300);
         entity.Property(c => c.Landmark).HasMaxLength(160);
+        entity.Property(c => c.HomeArea).HasMaxLength(80);
         entity.Property(c => c.Gateway).HasMaxLength(40);
         entity.Property(c => c.GatewayOrderId).HasMaxLength(80);
         entity.HasIndex(c => c.GatewayOrderId).IsUnique();
