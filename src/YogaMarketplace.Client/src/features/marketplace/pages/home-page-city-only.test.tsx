@@ -41,6 +41,10 @@ vi.mock("@/features/marketplace/hooks/use-instructors", () => ({
   useInstructors,
 }));
 
+vi.mock("@/features/marketplace/hooks/use-price-range", () => ({
+  usePriceRange: () => ({ data: { minPrice: null, maxPrice: null }, isSuccess: true, isLoading: false }),
+}));
+
 vi.mock("@/features/marketplace/hooks/use-site", () => ({
   useSiteBanner: () => ({ data: undefined, isLoading: false }),
 }));
@@ -63,6 +67,12 @@ describe("home lists with city only", () => {
       </MemoryRouter>,
     );
     await waitFor(() => expect(useInstructors).toHaveBeenCalled());
-    expect(useInstructors).toHaveBeenCalledWith("c1", null, "");
+    expect(useInstructors).toHaveBeenCalledWith("c1", null, "", 1, {
+      minPrice: null,
+      maxPrice: null,
+      minRating: null,
+      gender: null,
+      availableToday: false,
+    });
   });
 });

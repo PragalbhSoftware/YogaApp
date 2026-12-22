@@ -38,6 +38,10 @@ vi.mock("@/features/marketplace/hooks/use-instructors", () => ({
   }),
 }));
 
+vi.mock("@/features/marketplace/hooks/use-price-range", () => ({
+  usePriceRange: () => ({ data: { minPrice: null, maxPrice: null }, isSuccess: true, isLoading: false }),
+}));
+
 vi.mock("@/features/marketplace/hooks/use-site", () => ({
   useSiteBanner: () => ({ data: undefined, isLoading: false }),
 }));

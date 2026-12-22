@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using YogaMarketplace.Api.Security;
 using YogaMarketplace.Domain;
@@ -34,15 +33,21 @@ public class ProviderService
         string? category,
         int? page,
         int? pageSize,
+        string? minPrice,
+        string? maxPrice,
+        string? minRating,
+        string? gender,
+        string? availableToday,
         CancellationToken cancellationToken)
     {
         if (cityId is Guid id && id != Guid.Empty)
-            return await BrowseByCityAsync(id, areaId, mode, category, page, pageSize, cancellationToken);
+            return await BrowseByCityAsync(id, areaId, mode, category, page, pageSize, minPrice, maxPrice, minRating, gender, availableToday, cancellationToken);
 
         if (areaId is Guid onlyArea && onlyArea != Guid.Empty)
             throw new DomainException("Pick a city first.");
 
         var parsedMode = ParseOptionalMode(mode);
+        var filters = ProviderListFilterParser.Parse(minPrice, maxPrice, minRating, gender, availableToday);
         var query = VerifiedQuery();
         if (parsedMode == SessionMode.Online)
             query = query.Where(p => p.OffersOnline && p.Area!.IsActive);
@@ -80,6 +85,8 @@ public class ProviderService
             query = query.Where(p => p.Services.Any(s => s.IsActive && s.Category!.Slug == slug));
         }
 
+        query = ProviderListFilterQuery.Apply(query, _db, filters, parsedMode, cityId: null, _time.GetUtcNow());
+
         var (pageNumber, size) = AdminQuery.Paging(page, pageSize);
         var providers = await query
             .OrderBy(p => p.DisplayName)
@@ -91,49 +98,6 @@ public class ProviderService
         return providers.Select(p => ToSummary(p, ratings, outOfCity: false)).ToList();
     }
 
-    /// <summary>Listed Online with a rate and an active service; inactive place stays out.</summary>
-    private static readonly Expression<Func<Provider, bool>> IsOnlineEligible = p =>
-        p.OffersOnline
-        && p.OnlineRate != null
-        && p.Services.Any(s => s.IsActive)
-        && p.Area!.IsActive
-        && p.Area.City!.IsActive
-        && p.Area.City.State!.IsActive;
-
-    private static Expression<Func<Provider, bool>> IsInCity(Guid cityId) => p =>
-        p.Area!.CityId == cityId
-        && p.Area.IsActive
-        && p.Area.City!.IsActive
-        && p.Area.City.State!.IsActive;
-
-    private static Expression<Func<Provider, bool>> InCityOrOnline(Guid cityId, Guid? areaId) =>
-        areaId is Guid neighbourhood
-            ? p =>
-                (p.Area!.CityId == cityId
-                    && p.AreaId == neighbourhood
-                    && p.Area.IsActive
-                    && p.Area.City!.IsActive
-                    && p.Area.City.State!.IsActive
-                    && (p.OffersHome || p.OffersStudio || (p.OffersOnline && p.OnlineRate != null && p.Services.Any(s => s.IsActive))))
-                || (p.OffersOnline
-                    && p.OnlineRate != null
-                    && p.Services.Any(s => s.IsActive)
-                    && p.Area!.IsActive
-                    && p.Area.City!.IsActive
-                    && p.Area.City.State!.IsActive)
-            : p =>
-                (p.Area!.CityId == cityId
-                    && p.Area.IsActive
-                    && p.Area.City!.IsActive
-                    && p.Area.City.State!.IsActive
-                    && (p.OffersHome || p.OffersStudio || (p.OffersOnline && p.OnlineRate != null && p.Services.Any(s => s.IsActive))))
-                || (p.OffersOnline
-                    && p.OnlineRate != null
-                    && p.Services.Any(s => s.IsActive)
-                    && p.Area!.IsActive
-                    && p.Area.City!.IsActive
-                    && p.Area.City.State!.IsActive);
-
     private async Task<IReadOnlyList<ProviderSummary>> BrowseByCityAsync(
         Guid cityId,
         Guid? areaId,
@@ -141,6 +105,11 @@ public class ProviderService
         string? category,
         int? page,
         int? pageSize,
+        string? minPrice,
+        string? maxPrice,
+        string? minRating,
+        string? gender,
+        string? availableToday,
         CancellationToken cancellationToken)
     {
         var city = await _db.Cities.AsNoTracking()
@@ -157,27 +126,28 @@ public class ProviderService
         }
 
         var parsedMode = ParseOptionalMode(mode);
+        var filters = ProviderListFilterParser.Parse(minPrice, maxPrice, minRating, gender, availableToday);
         var query = VerifiedQuery();
 
         if (parsedMode == SessionMode.Online)
         {
-            query = query.Where(IsOnlineEligible);
+            query = query.Where(ProviderListingRules.IsOnlineEligible);
         }
         else if (parsedMode == SessionMode.Home)
         {
-            query = query.Where(IsInCity(cityId)).Where(p => p.OffersHome);
+            query = query.Where(ProviderListingRules.IsInCity(cityId)).Where(p => p.OffersHome);
             if (areaId is Guid homeArea)
                 query = query.Where(p => p.AreaId == homeArea);
         }
         else if (parsedMode == SessionMode.Studio)
         {
-            query = query.Where(IsInCity(cityId)).Where(p => p.OffersStudio);
+            query = query.Where(ProviderListingRules.IsInCity(cityId)).Where(p => p.OffersStudio);
             if (areaId is Guid studioArea)
                 query = query.Where(p => p.AreaId == studioArea);
         }
         else
         {
-            query = query.Where(InCityOrOnline(cityId, areaId is Guid n && n != Guid.Empty ? n : null));
+            query = query.Where(ProviderListingRules.InCityOrOnline(cityId, areaId is Guid n && n != Guid.Empty ? n : null));
         }
 
         if (!string.IsNullOrWhiteSpace(category))
@@ -185,6 +155,8 @@ public class ProviderService
             var slug = category.Trim().ToLower();
             query = query.Where(p => p.Services.Any(s => s.IsActive && s.Category!.Slug == slug));
         }
+
+        query = ProviderListFilterQuery.Apply(query, _db, filters, parsedMode, cityId, _time.GetUtcNow());
 
         var (pageNumber, size) = AdminQuery.Paging(page, pageSize);
         var providers = await query

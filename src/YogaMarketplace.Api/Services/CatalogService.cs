@@ -15,6 +15,53 @@ public class CatalogService
         _settings = settings;
     }
 
+    public async Task<CatalogPriceRangeResponse> PriceRangeAsync(Guid? cityId, string? mode, CancellationToken cancellationToken)
+    {
+        if (cityId is not Guid id || id == Guid.Empty)
+            throw new DomainException("Pick a city from the list.");
+
+        var city = await _db.Cities.AsNoTracking()
+            .Include(c => c.State)
+            .SingleOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (city is null || !city.IsActive || city.State is not { IsActive: true })
+            throw new DomainException("Pick a city from the list.");
+
+        SessionMode? parsedMode = null;
+        if (!string.IsNullOrWhiteSpace(mode))
+        {
+            var name = mode.Trim();
+            if (!Enum.GetNames<SessionMode>().Any(item => item.Equals(name, StringComparison.OrdinalIgnoreCase)))
+                throw new DomainException("Mode must be Home, Studio, or Online.");
+            parsedMode = Enum.Parse<SessionMode>(name, ignoreCase: true);
+        }
+
+        var listed = _db.Providers.AsNoTracking().Where(ProviderApproval.IsListed);
+        var query = ProviderListingRules.ForCity(listed, id, parsedMode);
+
+        IQueryable<decimal> rates;
+        if (parsedMode == SessionMode.Home)
+            rates = query.Where(p => p.HomeRate != null).Select(p => p.HomeRate!.Value);
+        else if (parsedMode == SessionMode.Studio)
+            rates = query.Where(p => p.StudioRate != null).Select(p => p.StudioRate!.Value);
+        else if (parsedMode == SessionMode.Online)
+            rates = query.Where(p => p.OnlineRate != null).Select(p => p.OnlineRate!.Value);
+        else
+        {
+            var home = query.Where(p => p.Area!.CityId == id && p.OffersHome && p.HomeRate != null).Select(p => p.HomeRate!.Value);
+            var studio = query.Where(p => p.Area!.CityId == id && p.OffersStudio && p.StudioRate != null).Select(p => p.StudioRate!.Value);
+            var onlineInCity = query.Where(p => p.Area!.CityId == id && p.OffersOnline && p.OnlineRate != null).Select(p => p.OnlineRate!.Value);
+            var onlineOut = query.Where(p => p.Area!.CityId != id && p.OffersOnline && p.OnlineRate != null).Select(p => p.OnlineRate!.Value);
+            rates = home.Concat(studio).Concat(onlineInCity).Concat(onlineOut);
+        }
+
+        if (!await rates.AnyAsync(cancellationToken))
+            return new CatalogPriceRangeResponse(null, null);
+
+        return new CatalogPriceRangeResponse(
+            await rates.MinAsync(cancellationToken),
+            await rates.MaxAsync(cancellationToken));
+    }
+
     public async Task<IReadOnlyList<AreaResponse>> AreasAsync(Guid? cityId, CancellationToken cancellationToken)
     {
         var query = _db.Areas.AsNoTracking()

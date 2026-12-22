@@ -33,16 +33,6 @@ export function BookingListSkeleton() {
   );
 }
 
-export function AreaPickerSkeleton() {
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {Array.from({ length: 6 }, (_, index) => (
-        <Skeleton key={index} variant="rounded" height={56} sx={{ borderRadius: 3 }} />
-      ))}
-    </div>
-  );
-}
-
 export function SlotWeekSkeleton() {
   return (
     <div className="space-y-4" aria-hidden="true">

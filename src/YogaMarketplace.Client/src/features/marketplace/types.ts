@@ -32,6 +32,11 @@ export type SiteBanner = {
   offer: string | null;
 };
 
+export type PriceRange = {
+  minPrice: number | null;
+  maxPrice: number | null;
+};
+
 export type ModeRate = {
   mode: string;
   rate: number;

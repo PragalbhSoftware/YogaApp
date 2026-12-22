@@ -1,5 +1,6 @@
 import { http } from "@/services/http/http-client";
-import type { Area, CatalogCity, PublicPolicy, SiteBanner } from "@/features/marketplace/types";
+import type { Area, CatalogCity, PriceRange, PublicPolicy, SiteBanner } from "@/features/marketplace/types";
+import type { SessionModeFilter } from "@/constants/catalog";
 
 export const catalogApi = {
   areas(cityId: string) {
@@ -8,6 +9,17 @@ export const catalogApi = {
 
   cities() {
     return http.get<CatalogCity[]>("/api/catalog/cities").then((res) => res.data);
+  },
+
+  priceRange(cityId: string, mode: SessionModeFilter) {
+    return http
+      .get<PriceRange>("/api/catalog/price-range", {
+        params: {
+          cityId,
+          ...(mode ? { mode } : {}),
+        },
+      })
+      .then((res) => res.data);
   },
 
   nearestCity(lat: number, lng: number) {

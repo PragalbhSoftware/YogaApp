@@ -28,8 +28,13 @@ public class ProvidersController : ControllerBase
         [FromQuery] string? category,
         [FromQuery] int? page,
         [FromQuery] int? pageSize,
+        [FromQuery] string? minPrice,
+        [FromQuery] string? maxPrice,
+        [FromQuery] string? minRating,
+        [FromQuery] string? gender,
+        [FromQuery] string? availableToday,
         CancellationToken cancellationToken) =>
-        Ok(await _providers.BrowseAsync(city, area, cityId, areaId, mode, category, page, pageSize, cancellationToken));
+        Ok(await _providers.BrowseAsync(city, area, cityId, areaId, mode, category, page, pageSize, minPrice, maxPrice, minRating, gender, availableToday, cancellationToken));
 
     [Authorize]
     [HttpPost("register")]

@@ -33,9 +33,25 @@ describe("useInstructors", () => {
       ({ cityId }: { cityId: string }) => useInstructors(cityId, null, ""),
       { wrapper: wrap(client), initialProps: { cityId: "c1" } },
     );
-    await waitFor(() => expect(instructorsApi.browse).toHaveBeenCalledWith("c1", null, "", 1));
+    await waitFor(() =>
+      expect(instructorsApi.browse).toHaveBeenCalledWith("c1", null, "", 1, undefined, {
+        minPrice: null,
+        maxPrice: null,
+        minRating: null,
+        gender: null,
+        availableToday: false,
+      }),
+    );
     rerender({ cityId: "c2" });
-    await waitFor(() => expect(instructorsApi.browse).toHaveBeenCalledWith("c2", null, "", 1));
+    await waitFor(() =>
+      expect(instructorsApi.browse).toHaveBeenCalledWith("c2", null, "", 1, undefined, {
+        minPrice: null,
+        maxPrice: null,
+        minRating: null,
+        gender: null,
+        availableToday: false,
+      }),
+    );
   });
 
   it("keeps placeholder data only when the page changes", async () => {
@@ -61,6 +77,27 @@ describe("useInstructors", () => {
     expect(result.current.data).toEqual(second);
 
     rerender({ page: 2, mode: "Online" });
+    expect(result.current.isPlaceholderData).toBe(false);
+  });
+
+  it("does not keep placeholder cards when a listing filter changes", async () => {
+    const first = [{ id: "p1" }];
+    vi.mocked(instructorsApi.browse).mockResolvedValueOnce(first as never).mockResolvedValue([] as never);
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result, rerender } = renderHook(
+      ({ gender }: { gender: "Male" | null }) =>
+        useInstructors("c1", null, "", 1, {
+          minPrice: null,
+          maxPrice: null,
+          minRating: null,
+          gender,
+          availableToday: false,
+        }),
+      { wrapper: wrap(client), initialProps: { gender: null as "Male" | null } },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    rerender({ gender: "Male" });
     expect(result.current.isPlaceholderData).toBe(false);
   });
 });

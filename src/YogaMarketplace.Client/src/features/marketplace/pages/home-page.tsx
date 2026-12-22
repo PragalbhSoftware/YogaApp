@@ -1,18 +1,28 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router-dom";
 import { sessionModes, type SessionModeFilter } from "@/constants/catalog";
 import { EmptyState } from "@/components/common/empty-state";
 import { ErrorState } from "@/components/common/error-state";
 import { PageLoader } from "@/components/common/page-loader";
-import { AreaPicker } from "@/features/marketplace/components/area-picker";
+import { AreaDropdown } from "@/features/marketplace/components/area-dropdown";
 import { HomeHero } from "@/features/marketplace/components/home-hero";
 import { InstructorList } from "@/features/marketplace/components/instructor-list";
-import { ModeFilter } from "@/features/marketplace/components/mode-filter";
+import { ListingFilterBar } from "@/features/marketplace/components/listing-filter-bar";
 import { useAreas } from "@/features/marketplace/hooks/use-areas";
 import { useClosedAreaReset } from "@/features/marketplace/hooks/use-closed-area-reset";
 import { useCities } from "@/features/marketplace/hooks/use-cities";
 import { useInstructors } from "@/features/marketplace/hooks/use-instructors";
+import { usePriceRange } from "@/features/marketplace/hooks/use-price-range";
 import { useSiteBanner } from "@/features/marketplace/hooks/use-site";
+import {
+  clampListingPrices,
+  clearListingFilters,
+  listingFiltersEqual,
+  listingFiltersNeedCleanup,
+  readListingFilters,
+  writeListingFilters,
+  type ListingFilters,
+} from "@/features/marketplace/utils/listing-filters";
 import { useCityHydrated } from "@/hooks/use-city-hydrated";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { ApiError, toUserMessage } from "@/services/http/api-error";
@@ -46,17 +56,46 @@ export function HomePage() {
   const city = cities.data?.find((item) => item.id === cityId)?.name ?? null;
   const areas = useAreas(cityId);
   const areaId = areas.data?.find((item) => item.name === areaName)?.id ?? null;
-  const [changingArea, setChangingArea] = useState(false);
+  const [areaOpen, setAreaOpen] = useState(false);
+  const areaInputRef = useRef<HTMLInputElement | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const mode = readMode(searchParams.get("mode"));
+  const filters = readListingFilters(searchParams);
   const hydrated = areaHydrated && cityHydrated;
-  // Wait for areas when a neighbourhood is saved so we don't fetch city-wide then re-fetch narrowed.
   const areaFilterReady = !areaName || areas.isSuccess || areas.isError;
-  const listing = Boolean(hydrated && cityId && city && !changingArea && areaFilterReady);
-  const instructors = useInstructors(listing ? cityId : null, listing && areaName ? areaId : null, mode);
+  const listing = Boolean(hydrated && cityId && city && areaFilterReady);
+  const instructors = useInstructors(listing ? cityId : null, listing && areaName ? areaId : null, mode, 1, filters);
+  const priceRange = usePriceRange(listing ? cityId : null, mode);
   const banner = useSiteBanner();
   useClosedAreaReset(hydrated ? cityId : null, hydrated ? city : null, hydrated ? areaName : null);
   usePageTitle(listing && city ? `Instructors in ${city}` : null);
+
+  const replaceParams = useCallback((next: URLSearchParams) => {
+    setSearchParams(next, { replace: true });
+  }, [setSearchParams]);
+
+  const setMode = (next: SessionModeFilter) => {
+    const nextParams = new URLSearchParams(searchParams);
+    if (next) nextParams.set("mode", next);
+    else nextParams.delete("mode");
+    replaceParams(nextParams);
+  };
+
+  const setFilters = (next: ListingFilters) => {
+    replaceParams(writeListingFilters(searchParams, next));
+  };
+
+  useEffect(() => {
+    if (!listingFiltersNeedCleanup(searchParams)) return;
+    replaceParams(writeListingFilters(searchParams, readListingFilters(searchParams)));
+  }, [replaceParams, searchParams]);
+
+  useEffect(() => {
+    if (!priceRange.isSuccess || !priceRange.data) return;
+    const next = clampListingPrices(filters, priceRange.data);
+    if (listingFiltersEqual(filters, next)) return;
+    replaceParams(writeListingFilters(searchParams, next));
+  }, [priceRange.isSuccess, priceRange.data, cityId, mode, filters, replaceParams, searchParams]);
 
   useEffect(() => {
     if (!(instructors.error instanceof ApiError) || instructors.error.status !== 400) return;
@@ -64,6 +103,7 @@ export function HomePage() {
       clearArea();
       return;
     }
+    if (instructors.error.code === "filter_invalid") return;
     clearCity();
     clearArea();
   }, [instructors.error, clearCity, clearArea]);
@@ -89,21 +129,6 @@ export function HomePage() {
 
   if (!cityId || !city) return <PageLoader />;
 
-  if (changingArea) {
-    return (
-      <AreaPicker
-        cityId={cityId}
-        selectedCity={city}
-        selectedName={areaName}
-        onSelect={(_nextCity, name) => {
-          setArea(name);
-          setChangingArea(false);
-        }}
-        onCancel={() => setChangingArea(false)}
-      />
-    );
-  }
-
   const modeLabel = mode || "any mode";
 
   return (
@@ -113,17 +138,30 @@ export function HomePage() {
         areaName={areaName}
         banner={banner.data}
         bannerLoading={banner.isLoading}
-        onChangeArea={() => setChangingArea(true)}
+        onChangeArea={() => {
+          setAreaOpen(true);
+          areaInputRef.current?.focus();
+        }}
       />
       <section className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-8">
-        <ModeFilter
-          value={mode}
-          onChange={(next) => {
-            const nextParams = new URLSearchParams(searchParams);
-            if (next) nextParams.set("mode", next);
-            else nextParams.delete("mode");
-            setSearchParams(nextParams, { replace: true });
+        <AreaDropdown
+          areas={areas.data ?? []}
+          areaName={areaName}
+          open={areaOpen}
+          onOpenChange={setAreaOpen}
+          onSelect={setArea}
+          onClear={clearArea}
+          inputRef={(node) => {
+            areaInputRef.current = node;
           }}
+        />
+        <ListingFilterBar
+          mode={mode}
+          filters={filters}
+          priceRange={priceRange.data}
+          onModeChange={setMode}
+          onFiltersChange={setFilters}
+          onClear={() => replaceParams(clearListingFilters(searchParams))}
         />
         <InstructorList
           cityName={city}
@@ -134,11 +172,7 @@ export function HomePage() {
           isError={instructors.isError}
           error={instructors.error}
           onRetry={() => void instructors.refetch()}
-          onShowOnline={() => {
-            const nextParams = new URLSearchParams(searchParams);
-            nextParams.set("mode", "Online");
-            setSearchParams(nextParams, { replace: true });
-          }}
+          onShowOnline={() => setMode("Online")}
         />
       </section>
     </main>

@@ -1,9 +1,17 @@
 import { http } from "@/services/http/http-client";
 import { categorySlug, type SessionMode, type SessionModeFilter } from "@/constants/catalog";
 import type { InstructorDetail, InstructorSummary, OpenSlotList, PublicReview } from "@/features/marketplace/types";
+import { emptyListingFilters, type ListingFilters } from "@/features/marketplace/utils/listing-filters";
 
 export const instructorsApi = {
-  browse(cityId: string, areaId: string | null, mode: SessionModeFilter, page?: number, pageSize?: number) {
+  browse(
+    cityId: string,
+    areaId: string | null,
+    mode: SessionModeFilter,
+    page?: number,
+    pageSize?: number,
+    filters: ListingFilters = emptyListingFilters,
+  ) {
     return http
       .get<InstructorSummary[]>("/api/providers", {
         params: {
@@ -13,6 +21,11 @@ export const instructorsApi = {
           ...(mode ? { mode } : {}),
           ...(page ? { page } : {}),
           ...(pageSize ? { pageSize } : {}),
+          ...(filters.minPrice != null ? { minPrice: filters.minPrice } : {}),
+          ...(filters.maxPrice != null ? { maxPrice: filters.maxPrice } : {}),
+          ...(filters.minRating != null ? { minRating: filters.minRating } : {}),
+          ...(filters.gender ? { gender: filters.gender } : {}),
+          ...(filters.availableToday ? { availableToday: "true" } : {}),
         },
       })
       .then((res) => res.data);

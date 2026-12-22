@@ -37,6 +37,13 @@ public class CatalogController : ControllerBase
     public async Task<ActionResult<IReadOnlyList<StateResponse>>> States(CancellationToken cancellationToken) =>
         Ok(await _catalog.StatesAsync(cancellationToken));
 
+    [HttpGet("catalog/price-range")]
+    public async Task<ActionResult<CatalogPriceRangeResponse>> PriceRange(
+        [FromQuery] Guid? cityId,
+        [FromQuery] string? mode,
+        CancellationToken cancellationToken) =>
+        Ok(await _catalog.PriceRangeAsync(cityId, mode, cancellationToken));
+
     [HttpGet("catalog/cities")]
     public async Task<ActionResult<IReadOnlyList<CityResponse>>> Cities(
         [FromQuery] Guid? stateId,
