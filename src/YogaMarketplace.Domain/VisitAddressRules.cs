@@ -49,13 +49,16 @@ public static class VisitAddressRules
         user.HomeLandmark = cleanLandmark;
     }
 
-    public static (string HomeAddress, string Landmark) ForBooking(User user)
+    public static (string HomeAddress, string Landmark, string Area) ForBooking(User user)
     {
         if (!IsComplete(user))
             throw new DomainException("Home sessions require an address and a landmark.");
 
-        return (Compose(user.HomeLine1!, user.HomeArea!, user.HomeCity!, user.HomePin!), user.HomeLandmark!.Trim());
+        return (Compose(user.HomeLine1!, user.HomeArea!, user.HomeCity!, user.HomePin!), user.HomeLandmark!.Trim(), user.HomeArea!.Trim());
     }
+
+    public static string RequireArea(string? area) =>
+        Require(area, AreaMin, AreaMax, "Enter the area or locality.");
 
     private static string Require(string? value, int min, int max, string emptyMessage)
     {

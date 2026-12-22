@@ -31,7 +31,8 @@ public static class BookingRules
         string? meetLink,
         string? studioAddress,
         DateTimeOffset now,
-        bool isTrial = false)
+        bool isTrial = false,
+        string? homeArea = null)
     {
         if (service.ProviderId != slot.ProviderId)
             throw new DomainException("Service and slot must belong to the same instructor.");
@@ -60,6 +61,7 @@ public static class BookingRules
             LateCancelFeeValue = terms.LateCancelFeeValue,
             HomeAddress = slot.Mode == SessionMode.Home ? homeAddress!.Trim() : null,
             Landmark = slot.Mode == SessionMode.Home ? landmark!.Trim() : null,
+            HomeArea = slot.Mode == SessionMode.Home && !string.IsNullOrWhiteSpace(homeArea) ? homeArea.Trim() : null,
             MeetLinkSnapshot = slot.Mode == SessionMode.Online ? meetLink!.Trim() : null,
             StudioAddressSnapshot = slot.Mode == SessionMode.Studio ? studioAddress!.Trim() : null,
             CreatedAt = now,
